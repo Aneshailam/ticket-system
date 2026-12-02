@@ -3,7 +3,9 @@ from contextlib import asynccontextmanager
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query, status
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import HTMLResponse
 
 from . import crud
 from .database import init_db
@@ -22,7 +24,7 @@ app = FastAPI(
     description="Create, view, update, search and report on support tickets.",
     version="1.0.0",
     lifespan=lifespan,
-    swagger_ui_parameters={"defaultModelsExpandDepth": -1},  # hide Schemas section
+    docs_url=None,  # the /docs page is defined below so we can tidy it
 )
 
 
@@ -42,6 +44,23 @@ def custom_openapi():
 
 
 app.openapi = custom_openapi
+
+# Hide the version badges and the /openapi.json link at the top of /docs
+HIDE_CSS = """<style>
+.swagger-ui .info .title small,
+.swagger-ui .info .link,
+.swagger-ui .info hgroup.main a { display: none !important; }
+</style>"""
+
+
+@app.get("/docs", include_in_schema=False)
+def custom_docs():
+    page = get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title=app.title,
+        swagger_ui_parameters={"defaultModelsExpandDepth": -1},  # hide Schemas
+    ).body.decode()
+    return HTMLResponse(page.replace("</head>", HIDE_CSS + "</head>"))
 
 
 @app.get("/health", tags=["System"])
